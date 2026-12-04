@@ -28,6 +28,172 @@ components:
         Token de acceso RS256 emitido por Identidad en POST /api/v1/auth/login.
         Dura 15 minutos y lleva los claims sub (id del usuario) y rol.
   schemas:
+    EstadoPostulacion:
+      type: string
+      description: >
+        Etapas de RF-03, con los mismos valores que usa el contrato del equipo.
+        Toda postulación nace en recibida.
+      enum:
+        - recibida
+        - en_revision
+        - llamada_a_entrevista
+        - evaluada
+        - enviada_a_autoridades
+      example: en_revision
+    NuevaPostulacion:
+      type: object
+      description: Datos que envía el postulante como multipart/form-data (RF-01).
+      required: [convocatoriaId, nombreCompleto, correoContacto, tituloCuartoNivel, aniosExperienciaDocente, hojaVida]
+      properties:
+        convocatoriaId:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 2
+        nombreCompleto:
+          type: string
+          minLength: 5
+          maxLength: 120
+          example: María Fernanda Zambrano Vera
+        correoContacto:
+          type: string
+          format: email
+          example: mfzambrano@gmail.com
+        tituloCuartoNivel:
+          type: string
+          maxLength: 150
+          description: Título de maestría o doctorado; vacío si no lo tiene (RF-04).
+          example: Magíster en Ingeniería de Software
+        aniosExperienciaDocente:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 50
+          example: 4
+        hojaVida:
+          type: string
+          format: binary
+          description: Hoja de vida en PDF, máximo 5 MB.
+    HojaVida:
+      type: object
+      required: [nombreArchivo, tamanoBytes, subidaEn]
+      properties:
+        nombreArchivo:
+          type: string
+          example: hv-zambrano-vera.pdf
+        tamanoBytes:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 5242880
+          example: 482113
+        subidaEn:
+          type: string
+          format: date-time
+          example: '2026-12-04T14:32:10Z'
+    Postulacion:
+      type: object
+      required: [id, convocatoriaId, postulanteId, nombreCompleto, correoContacto, aniosExperienciaDocente, cumpleRequisitos, estado, fechaEnvio, hojaVida]
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 57
+        convocatoriaId:
+          type: integer
+          format: int64
+          example: 2
+        postulanteId:
+          type: string
+          format: uuid
+          description: Sale de X-Usuario-Id, nunca del formulario.
+          example: 8d2f6c1e-4b7a-4f3e-9a51-0c6e2b9d7f40
+        nombreCompleto:
+          type: string
+          example: María Fernanda Zambrano Vera
+        correoContacto:
+          type: string
+          format: email
+          example: mfzambrano@gmail.com
+        tituloCuartoNivel:
+          type: string
+          nullable: true
+          example: Magíster en Ingeniería de Software
+        aniosExperienciaDocente:
+          type: integer
+          format: int32
+          example: 4
+        cumpleRequisitos:
+          type: boolean
+          description: Falso si no hay título de cuarto nivel o la experiencia es 0 (RF-04).
+          example: true
+        estado:
+          $ref: '#/components/schemas/EstadoPostulacion'
+        fechaEnvio:
+          type: string
+          format: date-time
+          example: '2026-12-04T14:32:10Z'
+        hojaVida:
+          $ref: '#/components/schemas/HojaVida'
+    PaginaPostulaciones:
+      type: object
+      required: [items, page, size, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Postulacion'
+        page:
+          type: integer
+          format: int32
+          minimum: 1
+          example: 1
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 50
+          example: 10
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Postulaciones que el usuario puede ver, antes de paginar.
+          example: 14
+    CambioEstado:
+      type: object
+      required: [estado]
+      properties:
+        estado:
+          $ref: '#/components/schemas/EstadoPostulacion'
+        observacion:
+          type: string
+          maxLength: 500
+          example: Cumple cuarto nivel y experiencia; pasa a revisión de la matriz.
+    EventoHistorial:
+      type: object
+      required: [estadoAnterior, estadoNuevo, cambiadoPor, fecha]
+      properties:
+        estadoAnterior:
+          allOf:
+            - $ref: '#/components/schemas/EstadoPostulacion'
+          nullable: true
+          description: Nulo en el primer registro, cuando se crea la postulación.
+          example: recibida
+        estadoNuevo:
+          $ref: '#/components/schemas/EstadoPostulacion'
+        cambiadoPor:
+          type: string
+          format: uuid
+          example: 1b9e4d7a-0c3f-4e28-8f6d-5a2c7e91b034
+        fecha:
+          type: string
+          format: date-time
+          example: '2026-12-07T10:05:44Z'
+        observacion:
+          type: string
+          nullable: true
+          example: Cumple cuarto nivel y experiencia; pasa a revisión de la matriz.
     Problema:
       type: object
       description: Formato único de error de toda la API (RFC 9457).
